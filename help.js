@@ -16,7 +16,7 @@ import languages from "./browser-data/languages.js";
 puppeteer.use(StealthPlugin());
 
 // Get the current working directory
-const owner = "leona"; // sukuna, leona
+const owner = "jaouad"; // sukuna, leona
 const captchaUserId = "jaouadeddadsi2016@gmail.com";
 const captchaApikey = "qlfsQRF3b4swypsVAcnm";
 
@@ -1987,15 +1987,125 @@ export async function getAppointment(data, proxy) {
       );
       
 // give time for verification
-await page.waitForFunction(
-  () => {
-    const input = document.querySelector("#txtCodigoVerificacion");
-    return input && input.value.trim() !== "";
-  },
-  { timeout: 900000 }, // 15 minutes
-);
+// await page.waitForFunction(
+//   () => {
+//     const input = document.querySelector("#txtCodigoVerificacion");
+//     return input && input.value.trim() !== "";
+//   },
+//   { timeout: 900000 }, // 15 minutes
+// );
+// test chunck
+  let confattempt = 0;
+    while (confattempt < 2) {
+        // cick buttons
+        await page.locator('#chkTotal').click();
+        await page.locator('#enviarCorreo').click();
+        // give time for verification
+        await page.waitForFunction(
+          () => {
+            const input = document.querySelector('#txtCodigoVerificacion');
+            return input && input.value.trim().length > 4;
+          },
+          { timeout: 600000 } // 10 minutes
+        );
+        await Promise.all([
+          page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+          cursor.click('#btnConfirmar', {
+            moveDelay: 0,
+            randomizeMoveDelay: false,
+          }),
+        ]);
+        if (await checkTitleBlocked(page)) {
+          throw new Error('Fingerprint detected');
+        }
+        try {
+          await page.waitForSelector('#btnImprimir', { timeout: 2000 });
+          break;
+        } catch (error) {
+          try {
+            await page.waitForSelector('#btnConfirmar', { timeout: 2000 });
+          } catch (error) {
+            confattempt = 5;
+          }
+          await sendMessageToGroup(
+            data['owner'],
+            `Error in Codigo try again for : CITADO: ${data['nombre']}  - ${data['docId']}\n\n🏢 Phone: ${phone}\n\n Email: ${email}`
+          );
+          confattempt += 1;
+          await page.reload();
+        }
+      }
+      
+    if (confattempt > 2) {
+        await sendMessageToGroup(
+          data['owner'],
+          `Number of codigo try exceded for : CITADO: ${data['nombre']}  - ${data['docId']}\n\n🏢 Phone: ${phone}\n\n Email: ${email}`
+        );
+        continue;
+      }
+      // delete data save pdf send notification
+      const today = new Date();
+      const day = String(today.getDate()).padStart(2, '0'); // Ensure 2 digits
+      const month = String(today.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+      const year = today.getFullYear();
+      const ownerFolder = `./pdfs/${data['owner']}`;
+      if (!fs.existsSync(ownerFolder)) {
+        fs.mkdirSync(ownerFolder);
+      }
+      const folderPath = `${ownerFolder}/${day}-${month}-${year}`;
+      if (!fs.existsSync(folderPath)) {
+        fs.mkdirSync(folderPath);
+      }
+      await page.pdf({
+        path: `${folderPath}/${data['nombre'].replace(/\s+/g, '-')}-${
+          data['docId']
+        }.pdf`, // File path to save the PDF
+        format: 'A4', // Paper format (e.g., 'A4', 'Letter')
+        printBackground: true, // Include background graphics
+        margin: {
+          top: '20px',
+          bottom: '20px',
+          left: '20px',
+          right: '20px',
+        },
+      });
+      // Send message
+      let citaConfirmationDatos = [];
+      try {
+        citaConfirmationDatos = await Promise.all([
+          page.$eval('#justificanteFinal', (el) => el.textContent.trim()),
+          page.$eval(
+            '#mainWindow > div > div.mf-layout--main > section > div.mf-main--content.ac-custom-content > form > div:nth-child(8) > fieldset > div:nth-child(2) > span.mf-psdinput.mf-input__xl.select2-container',
+            (el) => el.textContent.trim()
+          ), // direction
+          page.$eval(
+            '#mainWindow > div > div.mf-layout--main > section > div.mf-main--content.ac-custom-content > form > div:nth-child(8) > fieldset > div:nth-child(3) > span.mf-psdinput',
+            (el) => el.textContent.trim()
+          ), // cita date
+          page.$eval(
+            '#mainWindow > div > div.mf-layout--main > section > div.mf-main--content.ac-custom-content > form > div:nth-child(8) > fieldset > div:nth-child(4) > span.mf-psdinput',
+            (el) => el.textContent.trim()
+          ), // hora cita
+          page.$eval(
+            '#mainWindow > div > div.mf-layout--main > section > div.mf-main--content.ac-custom-content > form > div:nth-child(8) > fieldset > div:nth-child(5) > span.mf-psdinput.mf-input__m.select2-container',
+            (el) => el.textContent.trim()
+          ), // Mesa
+        ]);
+      } catch (error) {
+        console.log('fail fetch cita datos');
+      }
+      await sendMessageToGroup(
+        data['owner'],
+        `🔔Cita encontrada🔔\n\n📝 Tramite: ${data['tramiteLabel']}\n\n📍 Provincia: ${data['provinciaLabel']}\n\n✅ Nº de Justificante de cita: ${citaConfirmationDatos[0]}\n\n👤 CITADO: ${data['nombre']}  - ${data['docId']}\n\n🏢 Dirección: ${citaConfirmationDatos[1]}\n\n📅 Día de la cita: ${citaConfirmationDatos[2]}\n\n⌚ Hora cita: ${citaConfirmationDatos[3]}\n\nMesa: ${citaConfirmationDatos[4]}`
+      );
+      await sendPdfToGroup(
+        data['owner'],
+        `${folderPath}/${data['nombre'].replace(/\s+/g, '-')}-${
+          data['docId']
+        }.pdf`
+      );
 
-await waitForAcGrabarCitaFinalAndNotify(page, data, phone, email, usuarioClave, 900000);
+    await waitForAcGrabarCitaFinalAndNotify(page, data, phone, email, usuarioClave, 900000);
       await waitForAcGrabarCitaFinalAndNotify(page, data, phone, email, usuarioClave, 900000);
       console.log("Done Done Done");
       return "done";
