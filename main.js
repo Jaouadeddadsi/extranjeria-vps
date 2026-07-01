@@ -65,7 +65,7 @@ const provinciesList = {
 
 // Max concurant worker
 const maxConcurrant = 8;
-const provincias = [];
+const provincias = ['/icpplustieb/citar?p=8&locale=es'];
 
 async function main() {
   // clear profiles

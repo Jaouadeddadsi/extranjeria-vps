@@ -16,7 +16,7 @@ import languages from "./browser-data/languages.js";
 puppeteer.use(StealthPlugin());
 
 // Get the current working directory
-const owner = "jaouad"; // sukuna, leona
+const owner = "leona"; // sukuna, leona
 const captchaUserId = "jaouadeddadsi2016@gmail.com";
 const captchaApikey = "qlfsQRF3b4swypsVAcnm";
 
@@ -229,7 +229,6 @@ async function solveCaptcha(page) {
       code, // expectedValue argument
     );
   } catch (error) {
-    await sendMessageToGroup(owner, "Check True captcha solve");
   }
 }
 
@@ -1421,10 +1420,6 @@ export async function getAppointment(data, proxy) {
       try {
         await waitAndSelectTramite(page, data["tramite"], 120000);
       } catch (error) {
-        await sendMessageToGroup(
-          data["owner"],
-          `Tramite not loaded/selected after wait:\n Provincia: ${data["provinciaLabel"]} \n Tramite: ${data["tramiteLabel"]}`,
-        );
         continue;
       }
       await sleep(500);
@@ -1650,7 +1645,7 @@ export async function getAppointment(data, proxy) {
       let attempt = 0;
       while (attempt < 10) {
         try {
-          await page.waitForSelector("#btnSiguiente", { timeout: 4000 }); // Check if it's open
+          await page.waitForSelector("#btnSiguiente", { timeout: 2000 }); // Check if it's open
           break;
         } catch (error) {
           if (await handleAcValidarExactCaducadoIfPresent(page, data, browser, profileDir, requestHandler)) {
@@ -1714,10 +1709,6 @@ export async function getAppointment(data, proxy) {
       let oficinas = mergeOficinas(nonEmptyValues, data["oficina"]);
       oficinas = oficinas.filter((item) => !usedOficinas.includes(item));
       if (oficinas.length === 0) {
-        await sendMessageToGroup(
-          data["owner"],
-          `Out of range oficina, nonEmpty ${nonEmptyValues}`,
-        );
         continue;
       }
       console.log(oficinas);
@@ -1752,10 +1743,6 @@ export async function getAppointment(data, proxy) {
       // ###################################### fill in phone number and email
       let phone = await getFirstNumber();
       if (!phone) {
-        await sendMessageToGroup(
-          data["owner"],
-          "Can't get phone number check credit",
-        );
         continue;
       }
       const email = getEmail();
